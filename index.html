@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitoreo Inteligente de Erosión Costera — Buenaventura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=Spline+Sans+Mono:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#0a1a20;--deep:#062b34;--teal:#0d7a8a;--teal-bright:#12b3c4;
+    --sea:#1e6fb8;--sea-deep:#0b3d6b;--foam:#e8f6f8;--sand:#f4efe6;
+    --paper:#fbfaf7;--alert-high:#e23b3b;--alert-med:#f5a623;--grn:#8bc53f;
+    --grn-deep:#5a8a1f;--line:#d9e4e6;--muted:#5c727a;--card:#ffffff;
+    --shadow:0 1px 2px rgba(6,43,52,.06),0 8px 24px rgba(6,43,52,.07);
+    --shadow-lg:0 4px 12px rgba(6,43,52,.10),0 20px 48px rgba(6,43,52,.12);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'Archivo',sans-serif;
+    background:radial-gradient(1200px 600px at 85% -10%,rgba(18,179,196,.10),transparent 60%),
+      radial-gradient(900px 500px at -5% 110%,rgba(139,197,63,.10),transparent 55%),var(--paper);
+    color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased}
+  .topbar{position:sticky;top:0;z-index:50;
+    background:linear-gradient(110deg,var(--ink) 0%,var(--deep) 55%,#0a4a52 100%);
+    color:#fff;border-bottom:3px solid var(--grn);box-shadow:0 6px 24px rgba(6,43,52,.25)}
+  .topbar-inner{max-width:1380px;margin:0 auto;padding:14px 28px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand .mark{width:46px;height:46px;border-radius:12px;flex-shrink:0;
+    background:linear-gradient(145deg,var(--teal-bright),var(--sea));display:grid;place-items:center;
+    box-shadow:0 4px 14px rgba(18,179,196,.4);position:relative;overflow:hidden}
+  .brand .mark svg{width:30px;height:30px}
+  .brand h1{font-size:15px;font-weight:800;letter-spacing:.3px;line-height:1.15}
+  .brand .sub{font-size:11px;color:#8fd6df;font-weight:500;letter-spacing:.6px;text-transform:uppercase}
+  .topbar .code{margin-left:auto;font-family:'Spline Sans Mono',monospace;font-size:11px;color:#bfe9ee;
+    background:rgba(255,255,255,.07);padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.12)}
+  .topbar .live{display:flex;align-items:center;gap:7px;font-size:11px;color:#cdeef2;font-weight:600}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--grn);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(139,197,63,.6)}70%{box-shadow:0 0 0 9px rgba(139,197,63,0)}100%{box-shadow:0 0 0 0 rgba(139,197,63,0)}}
+  .shell{max-width:1380px;margin:0 auto;padding:22px 28px 60px;display:grid;grid-template-columns:212px 1fr;gap:26px}
+  .sidenav{position:sticky;top:92px;align-self:start;height:max-content}
+  .sidenav .panel-label{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:700;margin:0 0 10px 6px}
+  .navbtn{display:flex;align-items:center;gap:11px;width:100%;text-align:left;cursor:pointer;
+    background:transparent;border:1px solid transparent;border-radius:11px;padding:11px 13px;margin-bottom:5px;
+    color:var(--ink);font-family:inherit;font-size:13px;font-weight:600;transition:all .18s ease;position:relative}
+  .navbtn .ix{width:24px;height:24px;border-radius:7px;flex-shrink:0;display:grid;place-items:center;
+    background:var(--foam);color:var(--teal);font-size:11px;font-weight:800;font-family:'Spline Sans Mono',monospace;transition:all .18s}
+  .navbtn:hover{background:#fff;border-color:var(--line);box-shadow:var(--shadow)}
+  .navbtn.active{background:linear-gradient(100deg,var(--deep),var(--teal));color:#fff;box-shadow:0 6px 18px rgba(13,122,138,.35)}
+  .navbtn.active .ix{background:rgba(255,255,255,.18);color:#fff}
+  .filters-card{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+  .filters-card h4{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+  .filters-card h4 .badge{font-size:9px;background:var(--foam);color:var(--teal);padding:2px 7px;border-radius:20px;font-weight:800;letter-spacing:0}
+  .filt{margin-bottom:12px}
+  .filt label{display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:5px}
+  .filt select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font-family:inherit;
+    font-size:12px;color:var(--ink);background:var(--paper);cursor:pointer;transition:border-color .15s}
+  .filt select:focus{outline:none;border-color:var(--teal)}
+  .filt select.on{border-color:var(--teal);background:var(--foam);font-weight:700}
+  .reset{width:100%;margin-top:4px;padding:8px;border:1px dashed var(--line);border-radius:9px;background:transparent;
+    color:var(--muted);font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;transition:all .15s}
+  .reset:hover{border-color:var(--alert-high);color:var(--alert-high)}
+  .main{min-width:0}
+  .page{display:none;animation:fade .4s ease}
+  .page.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .page-head{margin-bottom:18px}
+  .page-head .eyebrow{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--teal);font-weight:800}
+  .page-head h2{font-family:'Fraunces',serif;font-size:30px;font-weight:700;color:var(--deep);line-height:1.05;margin-top:3px}
+  .page-head p{font-size:13.5px;color:var(--muted);max-width:760px;margin-top:8px;line-height:1.55}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:16px 16px 15px;
+    box-shadow:var(--shadow);position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
+  .kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--teal)}
+  .kpi.k2::before{background:var(--alert-high)}.kpi.k3::before{background:var(--alert-med)}
+  .kpi.k4::before{background:var(--sea)}.kpi.k5::before{background:var(--grn-deep)}
+  .kpi:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+  .kpi .val{font-size:28px;font-weight:800;letter-spacing:-.5px;color:var(--deep);transition:color .3s}
+  .kpi .lab{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+  .kpi .tick{font-size:10px;color:var(--teal);font-weight:600;margin-top:6px;display:flex;align-items:center;gap:4px}
+  .kpi.flash .val{color:var(--teal-bright)}
+  .grid{display:grid;gap:14px}
+  .g-2{grid-template-columns:1.3fr 1fr}.g-2e{grid-template-columns:1fr 1fr}.g-3{grid-template-columns:1fr 1fr 1fr}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:17px 18px;box-shadow:var(--shadow);min-width:0}
+  .card h3{font-size:13px;font-weight:800;color:var(--deep);display:flex;align-items:center;gap:8px;margin-bottom:3px}
+  .card h3 .pill{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--teal);background:var(--foam);padding:3px 7px;border-radius:6px}
+  .card .csub{font-size:11px;color:var(--muted);margin-bottom:14px}
+  .chart-box{position:relative;width:100%}
+  .h-sm{height:200px}.h-md{height:240px}.h-lg{height:300px}
+  .rank{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+  .rank-row{display:grid;grid-template-columns:128px 1fr 58px;align-items:center;gap:10px}
+  .rank-row .nm{font-size:11.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rank-row .track{height:16px;background:var(--foam);border-radius:8px;overflow:hidden;position:relative}
+  .rank-row .fill{height:100%;border-radius:8px;background:linear-gradient(90deg,var(--sea),var(--teal-bright));transition:width .8s cubic-bezier(.2,.7,.2,1)}
+  .rank-row .num{font-size:11px;font-weight:700;color:var(--muted);text-align:right;font-family:'Spline Sans Mono',monospace}
+  .rank-row.crit .fill{background:linear-gradient(90deg,#b3261e,var(--alert-high))}
+  .map-wrap{position:relative;height:330px;border-radius:12px;overflow:hidden;border:1px solid var(--line);
+    background:linear-gradient(160deg,#bfe3ec,#9fd0e0 40%,#7fb8d4 100%)}
+  .map-svg{width:100%;height:100%;display:block}
+  .blob{cursor:pointer;transition:opacity .2s}.blob:hover{opacity:.85}
+  .map-legend{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,.92);border-radius:10px;padding:9px 11px;font-size:10px;box-shadow:var(--shadow);backdrop-filter:blur(4px)}
+  .map-legend .li{display:flex;align-items:center;gap:7px;margin:3px 0;font-weight:600;color:var(--ink)}
+  .map-legend .sw{width:12px;height:12px;border-radius:50%}
+  .map-attr{position:absolute;right:8px;bottom:7px;font-size:8px;color:rgba(6,43,52,.4)}
+  .mtable{width:100%;border-collapse:collapse;font-size:11.5px}
+  .mtable th{text-align:left;color:var(--muted);font-weight:700;text-transform:uppercase;font-size:9.5px;letter-spacing:.5px;padding:7px 8px;border-bottom:2px solid var(--line)}
+  .mtable td{padding:8px;border-bottom:1px solid var(--foam);color:var(--ink);font-weight:500}
+  .mtable td.n{font-family:'Spline Sans Mono',monospace;text-align:right;font-weight:600}
+  .mtable tr:hover td{background:var(--foam)}
+  .mtable tr.total td{font-weight:800;color:var(--deep);border-top:2px solid var(--line);border-bottom:none;background:var(--sand)}
+  .treemap{display:flex;flex-wrap:wrap;gap:3px;height:230px;align-content:stretch}
+  .tm{border-radius:7px;padding:9px;color:#fff;font-size:10px;font-weight:700;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;transition:transform .15s}
+  .tm:hover{transform:scale(.98)}.tm small{font-size:9px;opacity:.85;font-weight:500}
+  .narrative{margin-top:16px;background:linear-gradient(100deg,var(--deep),#0a4a52);color:#dff3f5;border-radius:15px;
+    padding:18px 22px;font-size:13px;line-height:1.65;border-left:5px solid var(--grn);box-shadow:var(--shadow)}
+  .narrative strong{color:#fff}
+  .narrative .nh{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--grn);font-weight:800;margin-bottom:7px;display:block}
+  .footer{max-width:1380px;margin:0 auto;padding:24px 28px 40px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);text-align:center}
+  .footer b{color:var(--deep)}
+  .legend-inline{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap}
+  .legend-inline .li{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--muted)}
+  .legend-inline .sw{width:11px;height:11px;border-radius:3px}
+  .empty{padding:30px;text-align:center;color:var(--muted);font-size:12px;font-style:italic}
+  #loader{position:fixed;inset:0;background:var(--paper);display:grid;place-items:center;z-index:99;transition:opacity .4s}
+  #loader.hide{opacity:0;pointer-events:none}
+  .spin{width:42px;height:42px;border:4px solid var(--foam);border-top-color:var(--teal);border-radius:50%;animation:rot 1s linear infinite}
+  @keyframes rot{to{transform:rotate(360deg)}}
+  .fbar{display:none;margin-bottom:14px;background:var(--foam);border:1px solid var(--teal-bright);border-radius:11px;padding:9px 14px;font-size:12px;color:var(--deep);align-items:center;gap:10px;font-weight:600}
+  .fbar.show{display:flex}
+  .fbar .tag{background:var(--teal);color:#fff;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700}
+  .fbar .clr{margin-left:auto;color:var(--alert-high);cursor:pointer;font-weight:700;font-size:11px}
+  @media(max-width:1080px){
+    .shell{grid-template-columns:1fr}
+    .sidenav{position:static;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+    .sidenav .panel-label{grid-column:1/-1}.filters-card{grid-column:1/-1;margin-top:6px}
+    .kpis{grid-template-columns:repeat(2,1fr)}.g-2,.g-2e,.g-3{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div id="loader"><div style="text-align:center"><div class="spin"></div><p style="margin-top:14px;color:var(--muted);font-size:12px;font-weight:600">Cargando Data Warehouse…</p></div></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="mark">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M2 16c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M2 20c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2" stroke="#cdeef2" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="6" r="2.4" fill="#8bc53f"/></svg>
+      </div>
+      <div><h1>Monitoreo Inteligente de Erosión Costera</h1><div class="sub">Buenaventura · Pacífico Colombiano</div></div>
+    </div>
+    <div class="live"><span class="dot"></span> Datos del Data Warehouse</div>
+    <div class="code">BIG DATA · CAD612023744C-A</div>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="sidenav">
+    <div class="panel-label">Páginas del tablero</div>
+    <button class="navbtn active" data-page="p1"><span class="ix">1</span> Resumen Ejecutivo</button>
+    <button class="navbtn" data-page="p2"><span class="ix">2</span> Análisis Temporal</button>
+    <button class="navbtn" data-page="p3"><span class="ix">3</span> Análisis Geográfico</button>
+    <button class="navbtn" data-page="p4"><span class="ix">4</span> Análisis por Sensor</button>
+    <button class="navbtn" data-page="p5"><span class="ix">5</span> Por Dispositivo</button>
+    <button class="navbtn" data-page="p6"><span class="ix">6</span> Por Usuario</button>
+    <button class="navbtn" data-page="p7"><span class="ix">7</span> Análisis Integral</button>
+    <div class="filters-card">
+      <h4>Segmentadores <span class="badge" id="fcount">0</span></h4>
+      <div class="filt"><label>Año</label><select id="fAnio"><option value="">Todas</option></select></div>
+      <div class="filt"><label>Tipo de sensor</label><select id="fSensor"><option value="">Todas</option></select></div>
+      <div class="filt"><label>Zona / Ubicación</label><select id="fZona"><option value="">Todas</option></select></div>
+      <button class="reset" id="resetBtn">↺ Restablecer filtros</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="fbar" id="fbar"></div>
+    <section class="page active" id="p1"></section>
+    <section class="page" id="p2"></section>
+    <section class="page" id="p3"></section>
+    <section class="page" id="p4"></section>
+    <section class="page" id="p5"></section>
+    <section class="page" id="p6"></section>
+    <section class="page" id="p7"></section>
+  </main>
+</div>
+
+<footer class="footer">
+  <b>Proyecto Big Data — Monitoreo Inteligente de Erosión Costera en Buenaventura.</b><br>
+  Fredy Nicolás Rincón Rodríguez · Kevin David Peña Ávila · Edwin Daniel Rodríguez Cruz · Ingeniería de Sistemas y Computación — Universidad de Cundinamarca.<br>
+  Tablero analítico reconstruido sobre el Data Warehouse <i>DW_ErosionCostera_Buenaventura</i> (esquema estrella, ~1.000.000 de registros).
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
